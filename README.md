@@ -17,4 +17,4 @@ The frontend reads its public configuration from /api/config. Keep database cred
 
 ## Build
 
-Run `npm run build`. The Vite configuration writes the compiled site to ../dist for the sibling backend to serve. For separate hosting, serve those files and proxy /api to the backend.
+Run `npm run build`. Vite writes the compiled site to `dist` inside the frontend repository. On Vercel, use the Vite preset, build command `npm run build` and output directory `dist`. Route `/api` to the deployed backend separately.
