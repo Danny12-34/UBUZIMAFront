@@ -1,0 +1,183 @@
+.preferences {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.preferencesNav,
+.preferencesBody {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.preferencesNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+}
+.preferencesNav button {
+  flex: auto;
+  padding: 12px 10px;
+  background: white;
+  color: #416760;
+  font-size: 14px;
+}
+.preferencesNav button[aria-pressed="true"] {
+  background: #006e61;
+  color: white;
+}
+.preferencesBody {
+  padding: clamp(15px, 3vw, 32px);
+  min-width: 0;
+}
+.care .preferencesBody h2 {
+  margin: 0;
+}
+.preferencesBody p,
+.visitLedger article p {
+  font-size: 15px;
+  margin: 12px 0 20px;
+}
+.preferencesBody form > button {
+  justify-self: start;
+}
+.preferencesBody details {
+  border: 1px solid var(--line);
+  margin: 10px 0;
+}
+.instructionGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+.instructionGrid > div {
+  padding: 16px;
+  border-radius: 14px;
+  background: #f4faf8;
+}
+.instructionGrid b {
+  float: right;
+}
+.instructionGrid textarea {
+  margin-top: 12px;
+  resize: vertical;
+}
+.guidance {
+  border-left: 3px solid #168575;
+  padding: 12px 16px;
+  background: #ecf8f4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.care .visitLedger th {
+  background: #e5f4ef;
+  color: #164f4b;
+  font-size: 13px;
+}
+.care .visitLedger td {
+  padding-block: 14px;
+}
+.visitLedger .decisions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.decisions button {
+  padding: 8px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.decisions button:last-child {
+  background: #feeceb;
+  color: #a32828;
+}
+.care .visitLedger .drawer {
+  text-align: left;
+}
+@media (min-width: 1061px) {
+  .visitLedger th:last-child {
+    width: 180px;
+  }
+  .visitLedger th:nth-child(4) {
+    width: 16%;
+  }
+}
+@media (max-width: 1060px) {
+  .visitLedger td:last-child:not(.drawer) {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .visitLedger .decisions {
+    margin: 0;
+  }
+}
+@media (max-width: 550px) {
+  .preferencesNav button {
+    font-size: 13px;
+    gap: 6px;
+    padding: 10px 6px;
+  }
+}
+
+.care .ledger .bookingDetails {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: transparent;
+  color: #00675d;
+  text-align: left;
+  padding: 0;
+  gap: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.bookingDetails strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bookingDetails span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.care .bookingDetails span svg {
+  width: 14px;
+  height: 14px;
+}
+.visitLedger .decisions {
+  margin: 0;
+  gap: 6px;
+}
+.visitLedger .decisions button {
+  min-height: 36px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+
+.landingBooking .wizard {
+  padding: 12px 0;
+}
+.landingBooking .wizard h2 {
+  font-size: 24px;
+  margin: 6px 0;
+}
+.landingBooking progress {
+  width: 100%;
+  accent-color: var(--green);
+  margin-bottom: 16px;
+}
+.landingBooking [hidden] {
+  display: none;
+}
+
+.care .decisions button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  transform: none;
+  filter: grayscale(0.35);
+}

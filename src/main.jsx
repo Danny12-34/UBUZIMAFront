@@ -1,4 +1,8 @@
-import Admin from "./Admin";
+import { guestStep } from "./bookingSteps";
+import { Booking } from "./Forms";
+import { LoginSettings } from "./LoginSettings";
+import Portal from "./Portal";
+import "./admin.css";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -21,6 +25,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./theme.css";
 
 const root = createRoot(document.getElementById("root"));
 async function loadConfig() {
@@ -56,96 +61,62 @@ async function loadConfig() {
 }
 const config = await loadConfig();
 const { demo, services } = config;
+const linkType = new URLSearchParams(location.hash.slice(1)).get("type");
 const auth = !demo && createClient(config.url, config.key).auth;
 let token = demo
   ? sessionStorage.demoToken
   : (await auth.getSession()).data.session?.access_token;
-async function api(path, body) {
-  if (auth) token = (await auth.getSession()).data.session?.access_token;
+async function api(path, body, { guest = false } = {}) {
+  if (!guest && auth) token = (await auth.getSession()).data.session?.access_token;
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
-      Authorization: "Bearer " + token,
+      ...(!guest && token ? { Authorization: "Bearer " + token } : {}),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
   });
+  if (r.ok && path.startsWith("document/")) return r.blob();
   const data = await r.json();
   if (!r.ok) throw Object.assign(Error(data.error), { status: r.status });
   return data;
 }
 const icons = [Stethoscope, HandHeart, Hospital, HeartPulse, Flower2, Activity];
-const date = (t) =>
-  new Date(t).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Kigali",
-  });
-function Slot({ value }) {
-  const local = value
-    ? new Date(Date.parse(value) + 7200000).toISOString()
-    : "";
-  return (
-    <div className="pair">
-      <label>
-        Date
-        <input
-          type="date"
-          required
-          name="day"
-          defaultValue={local.slice(0, 10)}
-        />
-      </label>
-      <label>
-        Time in Kigali
-        <select name="time" defaultValue={local.slice(11, 16) || "09:00"}>
-          {Array.from({ length: 12 }, (_, i) => (
-            <option key={i}>{String(i + 7).padStart(2, "0")}:00</option>
-          ))}
-        </select>
-      </label>
-    </div>
-  );
-}
-const dashboards = {
-  admin: [
-    "Administrator",
-    "Manage user access and oversee all home visits.",
-    "All visits",
-  ],
-  coordinator: [
-    "Coordinator",
-    "Review requests, assign clinicians and schedule care.",
-    "Scheduling queue",
-  ],
-  clinician: [
-    "Clinician",
-    "Start assigned visits and share a summary with each family.",
-    "My assignments",
-  ],
-  family: [
-    "Family",
-    "Request care and follow your family's visits and care plans.",
-    "My visits",
-  ],
-};
+const dashboards = { owner: true, client: true };
 function App() {
-  const [page, show] = useState(""),
+  const [page, show] = useState(
+      auth &&
+        token &&
+        ["recovery", "invite", "signup", "magiclink"].includes(linkType)
+        ? "Set password"
+        : "",
+    ),
     [data, set] = useState(null),
     [error, err] = useState(""),
     [busy, lock] = useState(false),
     [service, choose] = useState("Home Nursing"),
     [menu, toggle] = useState(false),
-    [filter, filterBy] = useState("All");
-  const role = data?.me.role,
-    staff = ["admin", "coordinator"].includes(role);
+    [receipt, setReceipt] = useState(null);
+  const [sessionRole, setSessionRole] = useState(null);
+  const role = data?.me.role ?? sessionRole;
+  const canBook = !token || role === "client";
   React.useEffect(() => {
     if (location.hash.startsWith("#/dashboard/")) run(() => portal());
+    else if (token)
+      api("session")
+        .then(({ role }) => setSessionRole(role))
+        .catch((e) => {
+          if (e.status === 401) {
+            token = null;
+            sessionStorage.removeItem("demoToken");
+          }
+          setSessionRole(null);
+        });
   }, []);
   function open(p) {
-    if (p !== "Visits" && location.hash.startsWith("#/dashboard/"))
+    if (p !== "Portal" && location.hash.startsWith("#/dashboard/"))
       history.replaceState(null, "", location.pathname + location.search);
-    if (p === "Visits" || page === "Visits") window.scrollTo(0, 0);
+    if (p === "Portal" || page === "Portal") window.scrollTo(0, 0);
     err("");
     show(p);
     toggle(false);
@@ -156,7 +127,10 @@ function App() {
     try {
       await fn();
     } catch (e) {
-      if (e.status === 401 && token) {
+      if (
+        (e.status === 401 || e.message.startsWith("Portal access suspended")) &&
+        token && page !== "Request home care"
+      ) {
         token = null;
         sessionStorage.removeItem("demoToken");
         set(null);
@@ -168,62 +142,110 @@ function App() {
     }
   }
   async function portal(book = false) {
-    if (!token) return open(book ? "Book sign in" : "Sign in");
-    const d = await api("home");
+    if (!token) return open(book ? "Request home care" : "Sign in");
+    let d;
+    try {
+      d = await api("home");
+    } catch (e) {
+      if (!book) throw e;
+      if (e.status !== 401) {
+        open("Request home care");
+        window.scrollTo(0, 0);
+        return;
+      }
+      token = null;
+      sessionStorage.removeItem("demoToken");
+      set(null);
+      setSessionRole(null);
+      open("Request home care");
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (book && d.me.role === "owner") {
+      setSessionRole("owner");
+      open("Request home care");
+      window.scrollTo(0, 0);
+      return;
+    }
+    d.startBooking = book && d.me.role === "client";
+    Object.assign(config.company, d.company);
+    services.splice(0, services.length, ...d.services);
     if (!Object.hasOwn(dashboards, d.me.role))
       throw Error("Unknown account role");
-    if (!book || d.me.role !== "family")
-      history.replaceState(null, "", "#/dashboard/" + d.me.role);
+    history.replaceState(null, "", "#/dashboard/" + d.me.role);
     set(d);
-    filterBy("All");
-    open(book && d.me.role === "family" ? "Book a home visit" : "Visits");
+    open("Portal");
   }
   function book(name = "Home Nursing") {
     choose(name);
+
+    if (!token || role === "owner") {
+      open("Request home care");
+      window.scrollTo(0, 0);
+      return;
+    }
     run(() => portal(true));
   }
   function form(handler) {
     return (e) => {
       e.preventDefault();
       const b = Object.fromEntries(new FormData(e.currentTarget));
-      if (b.day)
-        b.slot = new Date(b.day + "T" + b.time + ":00+02:00").toISOString();
+
       run(() => handler(b));
     };
-  }
-  async function save(path, b) {
-    await api(path, b);
-    await portal();
   }
   async function login(b) {
     if (demo) {
       const response = await api("demo-login", b);
       sessionStorage.demoToken = token = response.token;
-      return portal(page === "Book sign in");
+      return portal();
     }
-    const signup = page === "Create account";
-    const { data, error } = signup
-      ? await auth.signUp({
-          email: b.email,
-          password: b.password,
-          options: { data: { name: b.name } },
-        })
-      : await auth.signInWithPassword(b);
+    const { data, error } = await auth.signInWithPassword(b);
     if (error) throw error;
-    if (!data.session) {
-      open("Sign in");
-      return err("Check your email to confirm your account.");
-    }
     token = data.session.access_token;
-    await portal(page === "Book sign in");
+    await portal();
   }
   function closeDialog() {
-    if (page === "Book a home visit" && data) {
-      history.replaceState(null, "", "#/dashboard/" + role);
-      open("Visits");
-    } else open("");
+    setReceipt(null);
+    open("");
   }
-  if (page === "Visits" && data) {
+  if (page === "Request home care")
+    return (
+      <main className="publicRequest">
+        <div className="requestWrap">
+          <div className="row">
+            <a className="brand" href="#" onClick={closeDialog}>
+              <img src="/logo.png" alt="UbuzimaCare home" />
+            </a>
+            <button className="plain" onClick={closeDialog}>
+              Back to home
+            </button>
+          </div>
+          {demo && (
+            <span>Local demo &middot; Use fictional information only</span>
+          )}
+          {role === "owner" && <p>Guest request. Enter the client&apos;s email so the booking appears in their account.</p>}
+          <fieldset disabled={busy}>
+            <Booking
+              key={service}
+              data={{ services, company: config.company, patients: [], me: {} }}
+              initialService={service}
+              guest
+              save={(path, b) =>
+                run(async () => {
+                  const result = await api(path, b, { guest: true });
+                  setReceipt({ ...result, email: b.email });
+                  open("Request received");
+                  window.scrollTo(0, 0);
+                })
+              }
+            />
+          </fieldset>
+          {error && <div role="alert">{error}</div>}
+        </div>
+      </main>
+    );
+  if (page === "Portal" && data) {
     const logout = () =>
       run(async () => {
         if (auth) {
@@ -235,239 +257,38 @@ function App() {
         set(null);
         open("");
       });
-    const renderVisit = (v) => {
-      const update = (action, b = {}) =>
-        save("visits/" + v.id, { action, ...b });
-      return (
-        <article key={v.id + v.status + v.scheduled}>
-          <b>{v.status}</b>
-          <h3>
-            {v.service} · {v.patient}
-          </h3>
-          {v.location} · {v.phone}
-          <p>{v.needs}</p>
-          Requested for {date(v.preferred)} CAT
-          {v.scheduled && (
-            <p>
-              <strong>
-                {v.nurse} · {date(v.scheduled)} CAT
-              </strong>
-              <br />
-              Care plan — {v.plan}
-            </p>
-          )}
-          {v.summary && <p>Visit summary — {v.summary}</p>}
-          <details>
-            <summary>Visit history</summary>
-            {v.history.map((h, i) => (
-              <div key={i}>
-                {date(h.changed)} · {h.status}
-              </div>
-            ))}
-          </details>
-          {["Requested", "Scheduled"].includes(v.status) &&
-            role !== "clinician" && (
-              <>
-                {staff && (
-                  <form
-                    onSubmit={form((b) =>
-                      update("Schedule", {
-                        ...b,
-                        scheduled: b.slot,
-                      }),
-                    )}
-                  >
-                    <label>
-                      Clinician
-                      <select
-                        required
-                        name="clinician"
-                        defaultValue={v.clinician || ""}
-                      >
-                        <option value="">Select clinician</option>
-                        {data.people
-                          .filter((p) => p.role === "clinician")
-                          .map((p) => (
-                            <option value={p.id} key={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <Slot value={v.scheduled || v.preferred} />
-                    <label>
-                      Care plan
-                      <textarea required name="plan" defaultValue={v.plan} />
-                    </label>
-                    <button>Schedule visit</button>
-                  </form>
-                )}
-                <button
-                  className="plain"
-                  onClick={() =>
-                    confirm("Cancel this visit?") && run(() => update("Cancel"))
-                  }
-                >
-                  Cancel visit
-                </button>
-              </>
-            )}
-          {role === "clinician" &&
-            (v.status === "Scheduled" ? (
-              <button onClick={() => run(() => update("Start"))}>
-                Start visit
-              </button>
-            ) : (
-              v.status === "In progress" && (
-                <form onSubmit={form((b) => update("Complete", b))}>
-                  <label>
-                    Family-facing summary
-                    <textarea required name="summary" />
-                  </label>
-                  <button>Complete visit</button>
-                </form>
-              )
-            ))}
-        </article>
-      );
-    };
-    if (role === "admin")
-      return (
-        <Admin
-          data={data}
-          demo={demo}
-          busy={busy}
-          error={error}
-          home={() => open("")}
-          refresh={() => run(() => portal())}
-          logout={logout}
-          renderVisit={renderVisit}
-          renderUser={(p) => (
-            <div className="row" key={p.id}>
-              <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <strong>{p.name}</strong>
-                {!demo && (
-                  <span>
-                    {p.email} -{" "}
-                    {p.verified ? "Verified" : "Awaiting verification"}
-                  </span>
-                )}
-                <span>{p.id}</span>
-              </div>
-              <select
-                aria-label={"Role for " + (p.email || p.name)}
-                disabled={
-                  demo ||
-                  p.role === "admin" ||
-                  (!p.verified && p.role === "family")
-                }
-                value={p.role}
-                onChange={(e) =>
-                  run(() => save("role", { id: p.id, role: e.target.value }))
-                }
-              >
-                {["admin", "family", "coordinator", "clinician"].map((x) => (
-                  <option
-                    disabled={x === "admin" || (!p.verified && x !== "family")}
-                    key={x}
-                  >
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        />
-      );
-    const title = dashboards[role];
-    const counts =
-      role === "clinician"
-        ? ["Scheduled", "In progress", "Completed"]
-        : ["Requested", "Scheduled", "In progress"];
     return (
-      <main className="portal">
-        <header>
-          <div className="wrap row">
-            <button
-              className="brand"
-              aria-label="Home"
-              onClick={() => open("")}
-            >
-              <img src="/logo.png" alt="UbuzimaCare" />
-            </button>
-            <button className="plain" onClick={() => open("")}>
-              Home
-            </button>
-          </div>
-        </header>
-        <section className="wrap">
-          <b>UBUZIMACARE {demo && " / LOCAL DEMO"}</b>
-          <h1>{title[0]} dashboard</h1>
-          <p>{title[1]}</p>
-          <div className="stats">
-            {counts.map((status) => (
-              <button
-                key={status}
-                aria-pressed={filter === status}
-                onClick={() => filterBy(filter === status ? "All" : status)}
-              >
-                <span>{status}</span>
-                <strong>
-                  {data.visits.filter((v) => v.status === status).length}
-                </strong>
-              </button>
-            ))}
-          </div>
-          {error && <div role="alert">{error}</div>}
-          <fieldset disabled={busy}>
-            {page === "Visits" && (
-              <>
-                <strong>
-                  {data.me.name} · {role}
-                </strong>
-                <div className="actions">
-                  {role === "family" && (
-                    <button onClick={() => book()}>New visit</button>
-                  )}
-                  <button className="plain" onClick={() => run(() => portal())}>
-                    Refresh
-                  </button>
-                  <button className="plain" onClick={() => logout()}>
-                    Sign out
-                  </button>
-                </div>
-                <h2>{title[2]}</h2>
-                <select
-                  aria-label="Filter visits"
-                  value={filter}
-                  onChange={(e) => filterBy(e.target.value)}
-                >
-                  {[
-                    "All",
-                    "Requested",
-                    "Scheduled",
-                    "In progress",
-                    "Completed",
-                    "Cancelled",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                {!data.visits.some(
-                  (v) => filter === "All" || v.status === filter,
-                ) && <p>No matching visits.</p>}
-                {data.visits
-                  .filter((v) => filter === "All" || v.status === filter)
-                  .map((v) => {
-                    return renderVisit(v);
-                  })}
-              </>
-            )}
-          </fieldset>
-        </section>
-      </main>
+      <Portal
+        auth={auth}
+        download={(id) =>
+          run(async () => {
+            const blob = await api("document/" + id);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "care-document.pdf";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          })
+        }
+        data={data}
+        demo={demo}
+        initialService={service}
+        busy={busy}
+        error={error}
+        logout={logout}
+        home={() => open("")}
+        refresh={() => run(() => portal())}
+        save={(path, b, done) =>
+          run(async () => {
+            const result = await api(path, b);
+            await portal();
+            done?.(result);
+          })
+        }
+      />
     );
   }
+  const company = config.company;
   return (
     <>
       <header>
@@ -492,9 +313,11 @@ function App() {
             <UserRound size={18} />
             {token ? "Dashboard" : "Sign in"}
           </button>
-          <button className="top" onClick={() => book()}>
-            Book a visit <ArrowUpRight size={18} />
-          </button>
+          {canBook && (
+            <button className="top" onClick={() => book()}>
+              Book care <ArrowUpRight size={18} />
+            </button>
+          )}
           <button
             className="mobile plain"
             aria-label="Menu"
@@ -512,22 +335,24 @@ function App() {
                 <MapPin size={16} /> Serving Kigali, Rwanda
               </small>
               <h1>
-                Professional care,
+                Professional Care,
                 <br />
-                <em>right at home.</em>
+                <em>Right at Home.</em>
               </h1>
               <p>
                 From home nursing to elderly care, our team brings
                 compassionate, personalized healthcare to your doorstep.
               </p>
               <div className="actions">
-                <button onClick={() => book()}>
-                  <CalendarDays size={19} />
-                  Book a home visit
-                </button>
-                <a className="btn" href="tel:0782166408">
+                {canBook && (
+                  <button onClick={() => book()}>
+                    <CalendarDays size={19} />
+                    Request home care
+                  </button>
+                )}
+                <a className="btn" href={"tel:" + company.phone}>
                   <Phone size={18} />
-                  0782 166 408
+                  {company.phone}
                 </a>
               </div>
             </div>
@@ -570,49 +395,76 @@ function App() {
         <div className="hero" id="How">
           <section className="wrap">
             <b>HOW IT WORKS</b>
-            <h2>From request to home visit</h2>
+            <h2>How to get care at home</h2>
             <div className="grid">
               {[
                 "Choose a service and tell us when and where you need support.",
-                "A coordinator reviews your request and shares a care plan and visit time.",
-                "Meet your clinician at home and follow visit updates in your portal.",
+                "We review your request and share a quotation.",
+                "Receive care at home and track your booking in your portal.",
               ].map((x, i) => (
                 <div key={x}>
                   <b>0{i + 1}</b>
+                  <h3>
+                    {
+                      ["Request care", "Confirm your booking", "Receive care"][
+                        i
+                      ]
+                    }
+                  </h3>
                   <p>{x}</p>
                 </div>
               ))}
             </div>
-            <button onClick={() => book()}>Book a home visit</button>
+            {canBook && (
+              <button onClick={() => book()}>Request home care</button>
+            )}
           </section>
         </div>
         <section className="wrap" id="About">
-          <b>ABOUT US</b>
-          <h2>Ubuzima means life and health</h2>
-          <p>
-            We help families in Kigali coordinate care at home, including the
-            transition from hospital to home. Our mission is to make quality
-            healthcare more accessible across Rwanda.
-          </p>
-          <strong>
-            Compassion · Safety · Professionalism · Respect · Reliability ·
-            Integrity
-          </strong>
+          <div>
+            <b>ABOUT US</b>
+            <h2>Ubuzima means life and health</h2>
+          </div>
+          <div>
+            <p>
+              {company.mission} Our vision is to become one of Rwanda's most
+              trusted home healthcare providers. After discharge, we coordinate
+              care with your family and healthcare team.
+            </p>
+            <ul>
+              {[
+                "Compassion",
+                "Safety",
+                "Professionalism",
+                "Respect",
+                "Reliability",
+                "Integrity",
+              ].map((value) => (
+                <li key={value}>{value}</li>
+              ))}
+            </ul>
+          </div>
         </section>
       </main>
       <footer id="Contact">
         <div className="wrap actions">
           <strong>UbuzimaCare</strong>
-          <a href="https://wa.me/250782166408">
+          <a
+            href={
+              "https://wa.me/" +
+              company.phone.replace(/\D/g, "").replace(/^0/, "250")
+            }
+          >
             <MessageCircle size={18} /> WhatsApp
           </a>
-          <a href="tel:0782166408">0782166408</a>
-          <a href="tel:07090593382">07090593382</a>
-          <a href="mailto:ubuzimacare01@gmail.com">ubuzimacare01@gmail.com</a>
+          <a href={"tel:" + company.phone}>{company.phone}</a>
+          <a href={"tel:" + company.extra}>{company.extra}</a>
+          <a href={"mailto:" + company.email}>{company.email}</a>
         </div>
       </footer>
       {page && (
         <dialog
+          className={page === "Request home care" ? "landingBooking wide" : ""}
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
@@ -620,7 +472,7 @@ function App() {
           aria-label={page}
         >
           <div className="row">
-            <h3>{page === "Book sign in" ? "Sign in to book" : page}</h3>
+            <h3>{page}</h3>
             <button className="plain" aria-label="Close" onClick={closeDialog}>
               <X />
             </button>
@@ -632,19 +484,71 @@ function App() {
           )}
           {error && <div role="alert">{error}</div>}
           <fieldset disabled={busy}>
-            {["Sign in", "Book sign in", "Create account"].includes(page) && (
-              <form onSubmit={form(login)}>
-                {page === "Create account" && (
-                  <label>
-                    Full name
-                    <input name="name" required />
-                  </label>
-                )}
+            {page === "Request received" && (
+              <>
+                <p>
+                  Booking reference <strong>#{receipt.reference}</strong>
+                </p>
+                <p>
+                  Status - <strong>{receipt.status}</strong><br />{guestStep(receipt.status)}
+                </p>
+                <p>
+                  Save your private code now. Open Sign in and choose Track a booking with your email and code. No confirmation email is needed to check this request.
+                </p>
+                <p className="notice">
+                  {demo
+                    ? "Demo only. New demo accounts use password 1234567890."
+                    : "No email will be sent. Existing clients can sign in as usual. For full account access, contact the care team by phone."}
+                </p>
+                <label>Private booking code
+                  <input
+                    aria-label="Private booking code"
+                    readOnly
+                    value={receipt.code}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+                <button onClick={() => run(async () => {
+                  const result = await api("booking-status", {code: receipt.code, email: receipt.email}, {guest:true});
+                  setReceipt({...receipt, ...result});
+                })}>Refresh status</button>
+                {!token && <button onClick={() => open("Sign in")}>Sign in</button>}
+                <button onClick={closeDialog}>Done</button>
+              </>
+            )}
+            {page === "Set password" && (
+              <LoginSettings
+                auth={auth}
+                recovery
+                finish={() => run(() => portal())}
+              />
+            )}
+            {page === "Track a booking" && (
+              <form onSubmit={form(async (b) => {
+                const result = await api("booking-status", b, { guest: true });
+                setReceipt(result);
+                open("Booking status");
+              })}>
+                <label>Booking email<input type="email" name="email" required /></label>
+                <label>Private booking code<input name="code" autoComplete="off" required /></label>
+                <button>Check status</button>
+              </form>
+            )}
+            {page === "Booking status" && (
+              <>
+                <p>Booking reference <strong>#{receipt.reference}</strong></p>
+                <p>Status - <strong>{receipt.status}</strong><br />{guestStep(receipt.status)}</p>
+                <button onClick={closeDialog}>Done</button>
+              </>
+            )}
+            {page === "Sign in" && (
+              <form key={page} onSubmit={form(login)}>
                 <label>
                   Email
                   <input
                     type="email"
                     name="email"
+
                     autoComplete="username"
                     required
                   />
@@ -654,100 +558,25 @@ function App() {
                   <input
                     type="password"
                     name="password"
-                    autoComplete={
-                      page === "Create account"
-                        ? "new-password"
-                        : "current-password"
-                    }
-                    minLength={page === "Create account" ? 8 : 1}
+                    autoComplete="current-password"
                     required
                   />
                 </label>
-                <button>
-                  {page === "Create account" ? "Register" : "Sign in"}
-                </button>
+                <button>Sign in</button>
+                <button type="button" className="plain" onClick={() => open("Track a booking")}>Track a booking</button>
                 {demo ? (
                   <details className="demo-help">
-                    <summary>Demo login details</summary>Use password{" "}
-                    <strong>CareDemo1!</strong> with any of these emails:
+                    <summary>Demo login details</summary>Use CareDemo1! for the
+                    sample accounts, or 1234567890 for new demo bookings. The
+                    demo Owner can reset client passwords under Accounts.
                     {Object.keys(dashboards).map((r) => (
                       <span key={r}>{r}@example.com</span>
                     ))}
                   </details>
                 ) : (
-                  <button
-                    type="button"
-                    className="plain"
-                    onClick={() =>
-                      open(
-                        page === "Create account"
-                          ? "Sign in"
-                          : "Create account",
-                      )
-                    }
-                  >
-                    {page === "Create account" ? "Sign in" : "Create account"}
-                  </button>
+                  <span>Forgot your password? Contact the care team by phone for help.</span>
                 )}
-              </form>
-            )}
-            {page === "Book a home visit" && (
-              <form
-                onSubmit={form((b) =>
-                  save("visits", { ...b, preferred: b.slot, consent: true }),
-                )}
-              >
-                <label>
-                  Service
-                  <select
-                    name="service"
-                    value={service}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    {services.map((s) => (
-                      <option key={s.name}>{s.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <span>
-                  {services.find((s) => s.name === service).description}
-                </span>
-                <div className="pair">
-                  <label>
-                    Patient name
-                    <input required maxLength={120} name="patient" />
-                  </label>
-                  <label>
-                    Phone or WhatsApp
-                    <input
-                      required
-                      type="tel"
-                      name="phone"
-                      placeholder="0781234567"
-                      pattern="\+?[0-9]{9,15}"
-                    />
-                  </label>
-                </div>
-                <label>
-                  Patient location
-                  <input
-                    required
-                    maxLength={120}
-                    name="location"
-                    placeholder="District, sector, street and house"
-                  />
-                </label>
-                Preferred visit
-                <Slot />
-                <label>
-                  Brief description of needs
-                  <textarea required maxLength={1200} name="needs" />
-                </label>
-                <label>
-                  <input type="checkbox" required /> I have permission to share
-                  these details with the care team.
-                </label>
-                <button>Request visit</button>
+                <span>Track a request immediately with your private booking code.</span>
               </form>
             )}
           </fieldset>

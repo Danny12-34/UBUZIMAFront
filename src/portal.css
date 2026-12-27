@@ -1,0 +1,331 @@
+﻿.care aside {
+  overflow: auto;
+}
+.care aside button:not(.brand) {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.care .menu {
+  display: none;
+}
+.care .links {
+  margin-top: 14px;
+}
+.care .desk > fieldset {
+  display: grid;
+  gap: 16px;
+}
+.care .desk > fieldset > details,
+.care .visit {
+  background: white;
+  box-shadow: var(--shadow);
+}
+.care .desk > fieldset > details {
+  padding: 8px 22px;
+}
+.care .records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(396px, 100%), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.care .visit {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.care .visit h3 {
+  font-size: 21px;
+}
+.care .visit .row {
+  flex-wrap: wrap;
+}
+.care .pill,
+.care [role="status"] {
+  background: var(--mint);
+  color: #095751;
+  font-weight: 750;
+  padding: 6px 12px;
+  border-radius: 14px;
+}
+.care .inset {
+  padding: 14px;
+  background: #f3f8f7;
+  border-radius: 14px;
+  white-space: pre-line;
+}
+.care form {
+  margin: 14px 0;
+}
+.care .wizard,
+.care .desk > fieldset > article {
+  width: 100%;
+  max-width: 800px;
+  margin: auto;
+}
+.care progress {
+  width: 100%;
+  accent-color: var(--green);
+  margin: 16px 0;
+}
+.care .metrics {
+  margin: 0;
+}
+.care .workspace,
+.care .desk,
+.care fieldset,
+.care .visit > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.care details select {
+  max-width: 100%;
+}
+.care .desk > a {
+  margin: 20px auto;
+  color: var(--green);
+}
+.care [role="alert"],
+.care [role="status"] {
+  position: sticky;
+  top: 6px;
+  z-index: 3;
+  margin-bottom: 10px;
+}
+@media (max-width: 920px) {
+  .care .menu {
+    display: flex;
+  }
+  .care aside .links,
+  .care aside .bottom {
+    display: none;
+  }
+  .care aside.shown .links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+  .care aside.shown .bottom,
+  .care aside.shown .bottom button:first-child:not(.brand) {
+    display: flex;
+  }
+  .care .links button:not(.brand) {
+    font-size: 13px;
+    flex-direction: row;
+    padding: 10px 3px;
+  }
+  .care .workspace > header {
+    gap: 2px;
+  }
+  .care .identity {
+    padding: 0;
+  }
+  .care .metrics button {
+    min-width: 0;
+  }
+}
+@media print {
+  body:has(.printable) * {
+    visibility: hidden;
+  }
+  body .printable,
+  body .printable * {
+    visibility: visible;
+  }
+  body .printable {
+    position: fixed;
+    inset: 0;
+    background: white;
+  }
+  .printable button {
+    display: none;
+  }
+}
+.care .ledger {
+  background: white;
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  min-width: 0;
+}
+.ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 14px;
+}
+.ledger th,
+.ledger td {
+  padding: 16px 12px;
+  overflow-wrap: anywhere;
+}
+.ledger th {
+  background: #e7f3f0;
+  color: #365d5b;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.ledger td {
+  border-top: 1px solid var(--line);
+}
+.ledger tr:hover,
+.ledger .chosen,
+.ledger .drawer {
+  background: #f4faf8;
+}
+.ledger td > button {
+  padding: 9px 10px;
+  font-size: 13px;
+  gap: 4px;
+  background: #e2f5ef;
+  color: #006453;
+}
+.care .ledger .pill {
+  display: inline-block;
+  font-size: 12px;
+}
+.care .ledger [data-state="Requested"],
+.care .ledger [data-state="Awaiting confirmation"] {
+  background: #fff2cf;
+  color: #835500;
+}
+.care .ledger [data-state="Scheduled"] {
+  background: #e5efff;
+  color: #275da8;
+}
+.care
+  .ledger
+  :is(
+    [data-state="Suspended"],
+    [data-state="Cancelled"],
+    [data-state="Declined"]
+  ) {
+  background: #ffe9e6;
+  color: #982d28;
+}
+.ledger .drawer article {
+  max-width: 720px;
+  margin: auto;
+}
+.accountCards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.accountCards div {
+  background: white;
+  padding: 18px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.accountCards strong {
+  font-size: 26px;
+}
+@media (max-width: 1060px) {
+  .ledger table,
+  .ledger tbody,
+  .ledger tr,
+  .ledger .drawer {
+    display: block;
+  }
+  .ledger thead {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .care .ledger {
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .ledger tr {
+    background: white;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    padding: 10px;
+  }
+  .ledger td {
+    padding: 8px;
+    display: flex;
+    justify-content: space-between;
+    text-align: right;
+    gap: 8px;
+  }
+  .ledger td:first-child {
+    border: none;
+  }
+  .ledger td[data-label]:before {
+    content: attr(data-label);
+    color: #54726f;
+    text-align: left;
+  }
+  .ledger td.drawer {
+    text-align: left;
+    padding: 0;
+  }
+  .accountCards div {
+    padding: 10px;
+  }
+  .accountCards span {
+    font-size: 11px;
+  }
+}
+
+.care .workspace > header {
+  flex-wrap: wrap;
+  height: auto;
+}
+.care .identity {
+  min-width: 0;
+  max-width: 42%;
+  text-align: left;
+  white-space: normal;
+}
+.care .identity .accountInfo {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.care .accountInfo .accountRole {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 12px;
+}
+.care .accountInfo .accountEmail {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  color: #476562;
+}
+@media (max-width: 800px) {
+  .care .workspace .identity {
+    flex: 1 0 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+    border-left: none;
+    padding: 6px 0;
+  }
+}
+
+.care .bookingGuide, .care [role="status"].bookingGuide {
+  position: static;
+  background: #eaf7f3;
+  color: #164d46;
+  border-left: 4px solid var(--green);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.care .bookingGuide strong {display:block;margin-bottom:4px}
+.care .bookingGuide button.plain {padding:8px 0 0;white-space:normal;text-align:left}
