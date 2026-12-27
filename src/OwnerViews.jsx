@@ -1,6 +1,7 @@
 import { usePagination } from "./Pagination";
 import React, { useState } from "react";
 import {
+  Download,
   ArrowUpRight,
   ArrowRight,
   BadgeCheck,
@@ -115,6 +116,8 @@ export function PortalSummary({ owner, tab, visits, payments, go }) {
 }
 
 export function Reports({ visits, services }) {
+  const [exporting, setExporting] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [period, setPeriod] = useState("all");
   const rows = visits.filter(
     (v) =>
@@ -132,6 +135,28 @@ export function Reports({ visits, services }) {
       };
     })
     .sort((a, b) => b.total - a.total);
+  async function download() {
+    setReportError("");
+    setExporting(true);
+    try {
+      const { downloadReport } = await import("./reportPdf");
+      await downloadReport({
+        period,
+        totals,
+        clients: new Set(rows.map((v) => v.family).filter(Boolean)).size,
+        statuses: rows.reduce((counts, v) => {
+          counts[v.status] = (counts[v.status] || 0) + 1;
+          return counts;
+        }, {}),
+      });
+    } catch {
+      setReportError(
+        "The PDF could not be created. Refresh the page and try again.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
   const pager = usePagination(totals, "Services", [period]);
   const peak = Math.max(1, ...totals.map((t) => t.total));
   return (
@@ -141,17 +166,25 @@ export function Reports({ visits, services }) {
           <h2>Service performance</h2>
           <p>Bookings grouped by request date</p>
         </div>
-        <select
-          aria-label="Report period"
-          value={period}
-          onChange={(e) => setPeriod(e.target.value)}
-        >
-          <option value="all">All time</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
-          <option value="365">Last 365 days</option>
-        </select>
+        <div className="reportActions">
+          <select
+            disabled={exporting}
+            aria-label="Report period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          >
+            <option value="all">All time</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="365">Last 365 days</option>
+          </select>
+          <button type="button" disabled={exporting} onClick={download}>
+            <Download />
+            {exporting ? "Preparing PDF..." : "Download PDF"}
+          </button>
+        </div>
       </div>
+      {reportError && <div role="alert">{reportError}</div>}
       <Stats
         items={[
           [CircleDollarSign, "Net payments", cash(paid(rows))],

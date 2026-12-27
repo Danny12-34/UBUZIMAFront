@@ -6,11 +6,12 @@
     "build": "vite build"
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "lucide-react": "^1.96.0",
     "@fontsource-variable/manrope": "^5.3.2",
-    "@supabase/supabase-js": "^2.121.0"
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^1.96.0",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "vite": "^8.4.6"

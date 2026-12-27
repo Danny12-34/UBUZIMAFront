@@ -14,6 +14,12 @@ const colors = {
   Declined: "#c45558",
   Cancelled: "#82929e",
 };
+const clientColors = {
+  ...colors,
+  Completed: "#103b81",
+  "In progress": "#2193d4",
+  "Awaiting approval": "#5367bb",
+};
 const month = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
@@ -44,6 +50,7 @@ function Progress({ label, value, total, money = false }) {
 }
 
 export default function Insights({ visits, payments, owner, go }) {
+  const palette = owner ? colors : clientColors;
   const now = new Date();
   const [currentMonth, year] = now
     .toLocaleDateString("en-GB", {
@@ -69,7 +76,7 @@ export default function Insights({ visits, payments, owner, go }) {
   const slices = Array.from(statuses, ([name, count]) => {
     const start = offset;
     offset += (count / visits.length) * 100;
-    return (colors[name] || "#637780") + " " + start + "% " + offset + "%";
+    return (palette[name] || "#637780") + " " + start + "% " + offset + "%";
   });
   return (
     <section
@@ -114,7 +121,7 @@ export default function Insights({ visits, payments, owner, go }) {
                 key={name}
                 onClick={() => go("Bookings", name)}
               >
-                <i style={{ background: colors[name] || "#637780" }} />
+                <i style={{ background: palette[name] || "#637780" }} />
                 {name}
                 <b>{count}</b>
               </button>

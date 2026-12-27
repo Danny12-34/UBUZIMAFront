@@ -21,11 +21,17 @@ import {
   X,
   MessageCircle,
   HeartHandshake,
+  ClipboardList,
+  Bandage,
+  Scissors,
+  CirclePlus,
+  ArrowRight,
   Menu,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
 import "./theme.css";
+import "./clientBlue.css";
 
 const root = createRoot(document.getElementById("root"));
 async function loadConfig() {
@@ -67,7 +73,8 @@ let token = demo
   ? sessionStorage.demoToken
   : (await auth.getSession()).data.session?.access_token;
 async function api(path, body, { guest = false } = {}) {
-  if (!guest && auth) token = (await auth.getSession()).data.session?.access_token;
+  if (!guest && auth)
+    token = (await auth.getSession()).data.session?.access_token;
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -81,7 +88,17 @@ async function api(path, body, { guest = false } = {}) {
   if (!r.ok) throw Object.assign(Error(data.error), { status: r.status });
   return data;
 }
-const icons = [Stethoscope, HandHeart, Hospital, HeartPulse, Flower2, Activity];
+const icons = [
+  Stethoscope,
+  HandHeart,
+  Hospital,
+  HeartPulse,
+  Flower2,
+  Activity,
+  Bandage,
+  Scissors,
+  CirclePlus,
+];
 const dashboards = { owner: true, client: true };
 function App() {
   const [page, show] = useState(
@@ -129,7 +146,8 @@ function App() {
     } catch (e) {
       if (
         (e.status === 401 || e.message.startsWith("Portal access suspended")) &&
-        token && page !== "Request home care"
+        token &&
+        page !== "Request home care"
       ) {
         token = null;
         sessionStorage.removeItem("demoToken");
@@ -224,7 +242,12 @@ function App() {
           {demo && (
             <span>Local demo &middot; Use fictional information only</span>
           )}
-          {role === "owner" && <p>Guest request. Enter the client&apos;s email so the booking appears in their account.</p>}
+          {role === "owner" && (
+            <p>
+              Guest request. Enter the client&apos;s email so the booking
+              appears in their account.
+            </p>
+          )}
           <fieldset disabled={busy}>
             <Booking
               key={service}
@@ -290,7 +313,7 @@ function App() {
   }
   const company = config.company;
   return (
-    <>
+    <div className="landing">
       <header>
         <div className="wrap row">
           <a className="brand" href="#" aria-label="UbuzimaCare home">
@@ -314,7 +337,12 @@ function App() {
             {token ? "Dashboard" : "Sign in"}
           </button>
           {canBook && (
-            <button className="top" onClick={() => book()}>
+            <button
+              className="top"
+              onClick={() =>
+                document.getElementById("Services").scrollIntoView()
+              }
+            >
               Book care <ArrowUpRight size={18} />
             </button>
           )}
@@ -328,26 +356,30 @@ function App() {
         </div>
       </header>
       <main>
-        <div className="hero">
+        <div className="hero landingHero">
           <div className="wrap split">
             <div>
               <small>
                 <MapPin size={16} /> Serving Kigali, Rwanda
               </small>
               <h1>
-                Professional Care,
+                Professional care,
                 <br />
-                <em>Right at Home.</em>
+                <em>right at home.</em>
               </h1>
               <p>
-                From home nursing to elderly care, our team brings
-                compassionate, personalized healthcare to your doorstep.
+                Choose home nursing, elderly care or recovery support for your
+                family in Kigali. Tell us where and when you need care.
               </p>
               <div className="actions">
                 {canBook && (
-                  <button onClick={() => book()}>
+                  <button
+                    onClick={() =>
+                      document.getElementById("Services").scrollIntoView()
+                    }
+                  >
                     <CalendarDays size={19} />
-                    Request home care
+                    Explore services
                   </button>
                 )}
                 <a className="btn" href={"tel:" + company.phone}>
@@ -355,6 +387,14 @@ function App() {
                   {company.phone}
                 </a>
               </div>
+              <button
+                type="button"
+                className="trackLink"
+                onClick={() => open("Track a booking")}
+              >
+                <ClipboardList size={17} />
+                Track a booking <ArrowRight size={16} />
+              </button>
             </div>
             <div className="photo">
               <img
@@ -374,22 +414,34 @@ function App() {
         </div>
         <section className="wrap" id="Services">
           <b>OUR SERVICES</b>
-          <h2>Care tailored to your needs</h2>
+          <div className="servicesHeading">
+            <h2>What care do you need?</h2>
+            <p>Choose a service to start your request.</p>
+          </div>
           <div className="grid">
-            {icons.map((Icon, i) => (
-              <button
-                key={i}
-                className="card"
-                onClick={() => book(services[i].name)}
-              >
-                <i>
-                  <Icon />
-                </i>
-                <ArrowUpRight className="arrow" />
-                <strong>{services[i].name}</strong>
-                <span>{services[i].description}</span>
-              </button>
-            ))}
+            {services.map((service, i) => {
+              const Icon = icons[i % icons.length];
+              return (
+                <button
+                  key={service.name}
+                  className="card"
+                  onClick={() => book(service.name)}
+                >
+                  <i>
+                    <Icon />
+                  </i>
+                  <ArrowUpRight className="arrow" />
+                  <strong>{service.name}</strong>
+                  <span>{service.description}</span>
+                  {service.price != null && (
+                    <span className="guidePrice">
+                      Guide price &middot;{" "}
+                      {Number(service.price).toLocaleString("en-US")} RWF
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </section>
         <div className="hero" id="How">
@@ -399,8 +451,8 @@ function App() {
             <div className="grid">
               {[
                 "Choose a service and tell us when and where you need support.",
-                "We review your request and share a quotation.",
-                "Receive care at home and track your booking in your portal.",
+                "Review the quotation and pay the agreed amount. Our team confirms your visit after payment.",
+                "Get support at home. Check your portal for receipts, care notes and follow-up instructions.",
               ].map((x, i) => (
                 <div key={x}>
                   <b>0{i + 1}</b>
@@ -416,7 +468,13 @@ function App() {
               ))}
             </div>
             {canBook && (
-              <button onClick={() => book()}>Request home care</button>
+              <button
+                onClick={() =>
+                  document.getElementById("Services").scrollIntoView()
+                }
+              >
+                Request home care
+              </button>
             )}
           </section>
         </div>
@@ -448,7 +506,9 @@ function App() {
       </main>
       <footer id="Contact">
         <div className="wrap actions">
-          <strong>UbuzimaCare</strong>
+          <strong>
+            UbuzimaCare<span>Home care in Kigali, Rwanda</span>
+          </strong>
           <a
             href={
               "https://wa.me/" +
@@ -458,7 +518,6 @@ function App() {
             <MessageCircle size={18} /> WhatsApp
           </a>
           <a href={"tel:" + company.phone}>{company.phone}</a>
-          <a href={"tel:" + company.extra}>{company.extra}</a>
           <a href={"mailto:" + company.email}>{company.email}</a>
         </div>
       </footer>
@@ -490,17 +549,22 @@ function App() {
                   Booking reference <strong>#{receipt.reference}</strong>
                 </p>
                 <p>
-                  Status - <strong>{receipt.status}</strong><br />{guestStep(receipt.status)}
+                  Status - <strong>{receipt.status}</strong>
+                  <br />
+                  {guestStep(receipt.status)}
                 </p>
                 <p>
-                  Save your private code now. Open Sign in and choose Track a booking with your email and code. No confirmation email is needed to check this request.
+                  Save your private code now. Open Sign in and choose Track a
+                  booking with your email and code. No confirmation email is
+                  needed to check this request.
                 </p>
                 <p className="notice">
                   {demo
                     ? "Demo only. New demo accounts use password 1234567890."
                     : "No email will be sent. Existing clients can sign in as usual. For full account access, contact the care team by phone."}
                 </p>
-                <label>Private booking code
+                <label>
+                  Private booking code
                   <input
                     aria-label="Private booking code"
                     readOnly
@@ -508,11 +572,23 @@ function App() {
                     onFocus={(e) => e.target.select()}
                   />
                 </label>
-                <button onClick={() => run(async () => {
-                  const result = await api("booking-status", {code: receipt.code, email: receipt.email}, {guest:true});
-                  setReceipt({...receipt, ...result});
-                })}>Refresh status</button>
-                {!token && <button onClick={() => open("Sign in")}>Sign in</button>}
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      const result = await api(
+                        "booking-status",
+                        { code: receipt.code, email: receipt.email },
+                        { guest: true },
+                      );
+                      setReceipt({ ...receipt, ...result });
+                    })
+                  }
+                >
+                  Refresh status
+                </button>
+                {!token && (
+                  <button onClick={() => open("Sign in")}>Sign in</button>
+                )}
                 <button onClick={closeDialog}>Done</button>
               </>
             )}
@@ -524,20 +600,36 @@ function App() {
               />
             )}
             {page === "Track a booking" && (
-              <form onSubmit={form(async (b) => {
-                const result = await api("booking-status", b, { guest: true });
-                setReceipt(result);
-                open("Booking status");
-              })}>
-                <label>Booking email<input type="email" name="email" required /></label>
-                <label>Private booking code<input name="code" autoComplete="off" required /></label>
+              <form
+                onSubmit={form(async (b) => {
+                  const result = await api("booking-status", b, {
+                    guest: true,
+                  });
+                  setReceipt(result);
+                  open("Booking status");
+                })}
+              >
+                <label>
+                  Booking email
+                  <input type="email" name="email" required />
+                </label>
+                <label>
+                  Private booking code
+                  <input name="code" autoComplete="off" required />
+                </label>
                 <button>Check status</button>
               </form>
             )}
             {page === "Booking status" && (
               <>
-                <p>Booking reference <strong>#{receipt.reference}</strong></p>
-                <p>Status - <strong>{receipt.status}</strong><br />{guestStep(receipt.status)}</p>
+                <p>
+                  Booking reference <strong>#{receipt.reference}</strong>
+                </p>
+                <p>
+                  Status - <strong>{receipt.status}</strong>
+                  <br />
+                  {guestStep(receipt.status)}
+                </p>
                 <button onClick={closeDialog}>Done</button>
               </>
             )}
@@ -563,7 +655,13 @@ function App() {
                   />
                 </label>
                 <button>Sign in</button>
-                <button type="button" className="plain" onClick={() => open("Track a booking")}>Track a booking</button>
+                <button
+                  type="button"
+                  className="plain"
+                  onClick={() => open("Track a booking")}
+                >
+                  Track a booking
+                </button>
                 {demo ? (
                   <details className="demo-help">
                     <summary>Demo login details</summary>Use CareDemo1! for the
@@ -574,15 +672,20 @@ function App() {
                     ))}
                   </details>
                 ) : (
-                  <span>Forgot your password? Contact the care team by phone for help.</span>
+                  <span>
+                    Forgot your password? Contact the care team by phone for
+                    help.
+                  </span>
                 )}
-                <span>Track a request immediately with your private booking code.</span>
+                <span>
+                  Track a request immediately with your private booking code.
+                </span>
               </form>
             )}
           </fieldset>
         </dialog>
       )}
-    </>
+    </div>
   );
 }
 root.render(<App />);

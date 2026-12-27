@@ -85,7 +85,10 @@
   color: white;
   box-shadow: 0 4px 9px #006b6020;
 }
-.careWorkspace aside .links button:not(.brand):hover:not([aria-pressed="true"]) {
+.careWorkspace
+  aside
+  .links
+  button:not(.brand):hover:not([aria-pressed="true"]) {
   background: #edf6f5;
   color: #064941;
 }
@@ -695,5 +698,31 @@
 @media (min-width: 1120px) {
   .careWorkspace .care-insights {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.careWorkspace .reportActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.careWorkspace .reportActions button,
+.careWorkspace .reportActions select {
+  margin: 0;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 11px 14px;
+}
+.careWorkspace .reportActions button {
+  background: var(--green);
+  border-radius: 12px;
+}
+@media (max-width: 450px) {
+  .careWorkspace .reportActions {
+    width: 100%;
+  }
+  .careWorkspace .reportActions > * {
+    flex: auto;
   }
 }

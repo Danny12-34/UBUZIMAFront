@@ -115,7 +115,6 @@ export default function SettingsPage({ auth, data, form, write }) {
             "company",
             [
               ["phone", "WhatsApp / Call"],
-              ["extra", "Additional phone"],
               ["email", "Email", "email"],
               ["mission", "Mission", "area"],
             ],
